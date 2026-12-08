@@ -1,0 +1,114 @@
+{
+ "knob": "lr",
+ "value": "lr*muon_mult/emb_lr",
+ "label": "Muon step / embedding step",
+ "baseline": "False",
+ "baseline_label": "the default setting",
+ "rows": [
+  "runs/index_rows.jsonl"
+ ],
+ "fix": {
+  "data": [
+   "fineweb_v1024"
+  ],
+  "layers": [
+   2
+  ],
+  "steps": [
+   200
+  ],
+  "batch": [
+   8
+  ],
+  "seq": [
+   128
+  ],
+  "emb_lr": [
+   0.01
+  ],
+  "head_lr": [
+   0.01
+  ],
+  "eval_seq": [
+   0
+  ]
+ },
+ "family_free": [],
+ "controls": [],
+ "min_values": 4,
+ "values": [],
+ "axis": "d",
+ "rules": {
+  "group_free": [
+   "heads"
+  ],
+  "anchor": {
+   "d": 64
+  },
+  "list": [
+   {
+    "name": "same step at every width",
+    "cite": "Liu et al. 2025",
+    "arxiv": "2502.16982",
+    "ref": "Liu, J., Su, J., Yao, X., Jiang, Z., Lai, G., Du, Y., Qin, Y., Xu, W., Lu, E., Yan, J., et al. Muon is scalable for LLM training. arXiv:2502.16982, 2025.",
+    "about": "Muon update scaled by 0.2 sqrt(max dim) to match the update size of Adam, so one learning rate is meant to fit every width",
+    "predict": "A"
+   },
+   {
+    "name": "Kaplan log rule",
+    "cite": "Kaplan et al. 2020",
+    "arxiv": "2001.08361",
+    "ref": "Kaplan, J., McCandlish, S., Henighan, T., Brown, T. B., Chess, B., Child, R., Gray, S., Radford, A., Wu, J., and Amodei, D. Scaling laws for neural language models. arXiv:2001.08361, 2020.",
+    "about": "best learning rate 0.003239 - 0.0001395 ln N in the non-embedding parameter count N (here N = 12 n_layer d^2 = 24 d^2, since every model has 2 layers)",
+    "predict": "A*(0.003239-0.0001395*math.log(12*layers*d*d))/(0.003239-0.0001395*math.log(12*a_layers*x0*x0))"
+   },
+   {
+    "name": "DeepSeek compute rule (width^-1/4)",
+    "cite": "DeepSeek-AI 2024",
+    "arxiv": "2401.02954",
+    "ref": "DeepSeek-AI. DeepSeek LLM: Scaling open-source language models with longtermism. arXiv:2401.02954, 2024.",
+    "about": "best learning rate 0.3118 C^-0.125 in compute C; at fixed tokens C grows as width^2, so the rate falls as width^-1/4",
+    "predict": "A*(x0/x)**0.25"
+   },
+   {
+    "name": "spectral condition (width^-1/2)",
+    "cite": "Yang et al. 2023",
+    "arxiv": "2310.17813",
+    "ref": "Yang, G., Simon, J. B., and Bernstein, J. A spectral condition for feature learning. arXiv:2310.17813, 2023.",
+    "about": "update spectral norm fixed across width; with the 0.2 sqrt(max dim) factor this means a step falling as width^-1/2",
+    "predict": "A*(x0/x)**0.5"
+   },
+   {
+    "name": "muP hidden rate (width^-1)",
+    "cite": "Yang et al. 2022",
+    "arxiv": "2203.03466",
+    "ref": "Yang, G., Hu, E. J., Babuschkin, I., Sidor, S., Liu, X., Farhi, D., Ryder, N., Pachocki, J., Chen, W., and Gao, J. Tensor Programs V: Tuning large neural networks via zero-shot hyperparameter transfer. arXiv:2203.03466, 2022.",
+    "about": "hidden-layer learning rate falls as 1/width while the embedding rate stays fixed (Adam muP)",
+    "predict": "A*x0/x"
+   }
+  ]
+ },
+ "figure1": {
+  "layout": "custom",
+  "custom": true
+ },
+ "paper": {
+  "title": "Wider Models Want a Smaller Muon Step at the Same Embedding Step",
+  "finding": "With the embedding and output-head learning rates fixed, the best Muon step falls as the model gets wider: from 0.71 to 0.14 times the embedding step between widths 32 and 256 (QK-norm on), close to 1/width; keeping one step for every width costs up to 0.041 loss.",
+  "closest": {
+   "cite": "Qiu et al.",
+   "year": "2025",
+   "arxiv": "2512.05620",
+   "title": "Hyperparameter transfer enables consistent gains of matrix-preconditioned optimizers across scales",
+   "what": "learning-rate transfer for Muon and Shampoo across width and depth under muP-style per-layer rules",
+   "gap": "the measured best Muon step divided by a fixed embedding step at each width, with the common 0.2 sqrt(max dim) Muon update, and a control that moves only the Muon step"
+  },
+  "claims": [
+   "**The best Muon step shrinks with width at a fixed embedding step.** Swept with one shared rate for Muon and the norm gains, the best ratio falls from 0.71 to 0.14 between widths 32 and 256 with QK-norm (0.78 to 0.10 without), a fitted slope of width^-0.92 over both (Section 3.1).",
+   "**Among published rules, 1/width predicts it best; one step for every width predicts it worst.** Starting from width 64, the muP hidden rate (width^-1) loses 0.002 loss on average, the spectral condition (width^-1/2) 0.006, and the same step at every width 0.022, up to 0.041 at width 256 without QK-norm (Section 3.2).",
+   "**Part of the 1/width drop comes from the norm gains.** Moving only the Muon step, with every Adam rate fixed at 0.01, the best ratio still falls but more slowly: 0.45, 0.40 and 0.27 at widths 16, 32 and 64 (width^-0.36), and the fixed norm-gain rate lowers loss by 0.018 at width 32 and 0.009 at width 64 (Section 3.3)."
+  ],
+  "who": "anyone who tunes Muon and Adam learning rates separately on a small model and then makes it wider.",
+  "fig2_takeaway": "The 1/width rule stays within 0.008 loss of each sweep's best; one step for every width loses up to 0.041."
+ }
+}

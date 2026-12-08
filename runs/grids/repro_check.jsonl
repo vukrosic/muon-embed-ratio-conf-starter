@@ -1,0 +1,1 @@
+{"tag": "muon-embed-ratio-starter/repro_lr0.00752954_d32", "args": {"d": 32, "layers": "2", "heads": "1", "seq": "128", "batch": "8", "steps": "200", "emb_lr": "0.01", "head_lr": "0.01", "lr": "0.00752954", "eval_tokens": "65536"}}
